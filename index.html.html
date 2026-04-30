@@ -1,0 +1,1528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FINTRACK — Personal Finance OS</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;0,700;1,300&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0a0a;
+  --surface: #111111;
+  --surface2: #181818;
+  --surface3: #1f1f1f;
+  --border: #2a2a2a;
+  --border2: #333333;
+  --text: #e8e4d8;
+  --text-dim: #6a6660;
+  --text-mid: #9a9488;
+  --accent: #c8f04a;
+  --accent-dim: #8aaa2e;
+  --accent-bg: rgba(200,240,74,0.06);
+  --red: #f05050;
+  --red-dim: #8a2020;
+  --red-bg: rgba(240,80,80,0.06);
+  --amber: #f0a840;
+  --amber-bg: rgba(240,168,64,0.06);
+  --blue: #60a8f0;
+  --blue-bg: rgba(96,168,240,0.06);
+  --radius: 4px;
+  --mono: 'JetBrains Mono', monospace;
+  --display: 'Syne', sans-serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Scanline overlay */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.03) 2px,
+    rgba(0,0,0,0.03) 4px
+  );
+  pointer-events: none;
+  z-index: 1000;
+}
+
+/* Topbar */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  padding: 0 24px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.logo {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+}
+
+.logo span {
+  color: var(--text-dim);
+  font-weight: 400;
+  font-size: 11px;
+  margin-left: 8px;
+  font-family: var(--mono);
+  letter-spacing: 0.05em;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.month-badge {
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  padding: 4px 10px;
+  border-radius: var(--radius);
+}
+
+.blink {
+  display: inline-block;
+  width: 7px; height: 7px;
+  background: var(--accent);
+  border-radius: 50%;
+  animation: blink 1.4s ease infinite;
+}
+
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+/* Nav tabs */
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.nav-tab {
+  padding: 10px 16px;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.15s;
+  user-select: none;
+}
+
+.nav-tab:hover { color: var(--text-mid); }
+.nav-tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+/* Layout */
+.app { padding: 24px; }
+
+.view { display: none; }
+.view.active { display: block; }
+
+/* Section label */
+.sec-label {
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sec-label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+/* Cards */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.card-header {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 9px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* Summary grid */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  position: relative;
+  overflow: hidden;
+}
+
+.stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+}
+
+.stat-card.income::before { background: var(--accent); }
+.stat-card.outflow::before { background: var(--red); }
+.stat-card.remaining::before { background: var(--amber); }
+.stat-card.debt::before { background: var(--blue); }
+
+.stat-label {
+  font-size: 9px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-bottom: 8px;
+}
+
+.stat-value {
+  font-family: var(--display);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.stat-value.income { color: var(--accent); }
+.stat-value.outflow { color: var(--red); }
+.stat-value.remaining { color: var(--amber); }
+.stat-value.debt { color: var(--blue); }
+
+.stat-sub {
+  font-size: 9px;
+  color: var(--text-dim);
+}
+
+/* Main dashboard grid */
+.dash-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.2fr;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+/* Row in card */
+.c-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  transition: background 0.1s;
+}
+.c-row:last-child { border-bottom: none; }
+.c-row:hover { background: var(--surface2); }
+
+.c-label {
+  color: var(--text-mid);
+  font-size: 11px;
+}
+
+.c-note {
+  font-size: 9px;
+  color: var(--text-dim);
+  font-style: italic;
+}
+
+.c-val {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.c-val.zero { color: var(--text-dim); }
+.c-val.red { color: var(--red); }
+.c-val.green { color: var(--accent); }
+.c-val.amber { color: var(--amber); }
+
+.c-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 16px;
+  background: var(--surface2);
+  border-top: 1px solid var(--border2);
+}
+
+.c-total .c-label {
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-mid);
+}
+
+.c-total .c-val {
+  font-size: 13px;
+}
+
+/* Progress bar */
+.prog-wrap {
+  height: 3px;
+  background: var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-top: 2px;
+}
+.prog-fill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+/* Debt rows */
+.debt-item {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.debt-item:last-child { border-bottom: none; }
+.debt-item:hover { background: var(--surface2); }
+
+.debt-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 4px;
+}
+
+.debt-name { font-size: 11px; color: var(--text); }
+.debt-monthly { font-size: 11px; color: var(--amber); font-weight: 500; }
+.debt-outstanding { font-size: 9px; color: var(--text-dim); margin-bottom: 5px; }
+
+.debt-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.debt-bar-track {
+  flex: 1;
+  height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.debt-bar-fill {
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--red-dim), var(--red));
+}
+
+.debt-pct { font-size: 9px; color: var(--text-dim); min-width: 28px; text-align: right; }
+
+/* Savings rate bar */
+.rate-section {
+  padding: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.rate-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9px;
+  color: var(--text-dim);
+  margin-bottom: 8px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.rate-track {
+  height: 8px;
+  background: var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+  position: relative;
+}
+
+.rate-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--red) 0%, var(--amber) 40%, var(--accent) 70%);
+  width: 29.7%;
+}
+
+.rate-target {
+  position: absolute;
+  top: -2px;
+  left: 30%;
+  width: 2px;
+  height: 12px;
+  background: var(--accent);
+  border-radius: 1px;
+}
+
+.rate-target::after {
+  content: '30%';
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 8px;
+  color: var(--accent-dim);
+  white-space: nowrap;
+}
+
+/* ─── Expense Logger ─── */
+.logger-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 16px;
+}
+
+.input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+}
+
+.input-label {
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.input-row {
+  display: flex;
+  gap: 8px;
+}
+
+input[type="text"], input[type="number"], select {
+  background: var(--bg);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 7px 10px;
+  outline: none;
+  transition: border-color 0.15s;
+  width: 100%;
+}
+
+input:focus, select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(200,240,74,0.08);
+}
+
+select option { background: var(--surface2); }
+
+.btn {
+  background: var(--accent);
+  color: var(--bg);
+  border: none;
+  border-radius: var(--radius);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 8px 16px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+
+.btn:hover { background: #d4f55a; transform: translateY(-1px); }
+.btn:active { transform: translateY(0); }
+
+.btn-sm {
+  font-size: 9px;
+  padding: 5px 10px;
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+}
+.btn-ghost:hover { color: var(--text); background: var(--surface2); }
+
+/* Expense log table */
+.log-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.log-table th {
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  text-align: left;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface2);
+}
+
+.log-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--text-mid);
+}
+
+.log-table tr:last-child td { border-bottom: none; }
+.log-table tr:hover td { background: var(--surface2); color: var(--text); }
+
+.tag {
+  display: inline-block;
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 2px;
+  background: var(--surface3);
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+}
+
+.tag.food { border-color: var(--amber); color: var(--amber); background: var(--amber-bg); }
+.tag.transport { border-color: var(--blue); color: var(--blue); background: var(--blue-bg); }
+.tag.lifestyle { border-color: var(--accent); color: var(--accent); background: var(--accent-bg); }
+.tag.debt { border-color: var(--red); color: var(--red); background: var(--red-bg); }
+.tag.misc { border-color: var(--text-dim); color: var(--text-dim); }
+
+.del-btn {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 2px 4px;
+  border-radius: 2px;
+  transition: all 0.1s;
+}
+.del-btn:hover { color: var(--red); background: var(--red-bg); }
+
+/* Empty state */
+.empty-state {
+  padding: 32px;
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-style: italic;
+}
+
+/* ─── Debt view ─── */
+.debt-full-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.debt-detail-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.debt-detail-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.debt-detail-name {
+  font-family: var(--display);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.debt-status {
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 2px;
+}
+
+.debt-status.active { color: var(--red); border: 1px solid var(--red-dim); background: var(--red-bg); }
+.debt-status.paused { color: var(--text-dim); border: 1px solid var(--border); }
+.debt-status.cleared { color: var(--accent); border: 1px solid var(--accent-dim); background: var(--accent-bg); }
+
+.debt-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  border-bottom: 1px solid var(--border);
+}
+
+.debt-stat {
+  padding: 10px 14px;
+  border-right: 1px solid var(--border);
+}
+.debt-stat:last-child { border-right: none; }
+
+.debt-stat-label {
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-bottom: 4px;
+}
+
+.debt-stat-val {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.debt-progress-section { padding: 12px 16px; }
+
+.debt-big-bar {
+  height: 8px;
+  background: var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+  margin: 8px 0;
+}
+
+.debt-big-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--red-dim), var(--red));
+}
+
+.debt-months {
+  font-size: 9px;
+  color: var(--text-dim);
+  text-align: right;
+}
+
+/* Notes area */
+.notes-area {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.notes-input {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-mid);
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 8px 10px;
+  resize: none;
+  outline: none;
+  height: 48px;
+  line-height: 1.5;
+}
+.notes-input:focus { border-color: var(--accent); }
+
+/* Budget allocation */
+.alloc-section {
+  padding: 16px;
+}
+
+.alloc-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.alloc-left { flex: 1; }
+.alloc-name { font-size: 11px; color: var(--text-mid); margin-bottom: 4px; }
+.alloc-bar-track { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; flex: 1; }
+.alloc-bar-fill { height: 100%; border-radius: 2px; }
+.alloc-bar-fill.c1 { background: var(--red); }
+.alloc-bar-fill.c2 { background: var(--amber); }
+.alloc-bar-fill.c3 { background: var(--blue); }
+.alloc-bar-fill.c4 { background: var(--accent); }
+
+.alloc-right {
+  text-align: right;
+  margin-left: 16px;
+  min-width: 80px;
+}
+
+.alloc-amount { font-size: 12px; font-weight: 500; }
+.alloc-pct { font-size: 9px; color: var(--text-dim); }
+
+/* Payoff projection */
+.projection-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+
+.proj-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+}
+
+.proj-row:last-child { border-bottom: none; }
+.proj-row.header {
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  background: var(--surface2);
+}
+
+.proj-row:hover:not(.header) { background: var(--surface2); }
+
+/* Toast */
+.toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  background: var(--surface2);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-size: 11px;
+  padding: 10px 16px;
+  border-radius: var(--radius);
+  z-index: 9999;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: all 0.2s;
+  pointer-events: none;
+}
+
+.toast.show { opacity: 1; transform: translateY(0); }
+
+/* Responsive tweaks */
+@media (max-width: 768px) {
+  .summary-grid { grid-template-columns: 1fr 1fr; }
+  .dash-grid { grid-template-columns: 1fr; }
+  .logger-grid { grid-template-columns: 1fr; }
+  .debt-full-grid { grid-template-columns: 1fr; }
+}
+
+/* animation */
+.fade-in {
+  animation: fadeIn 0.3s ease forwards;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+</style>
+</head>
+<body>
+
+<!-- Top bar -->
+<div class="topbar">
+  <div class="logo">FINTRACK <span>// personal finance OS</span></div>
+  <div class="topbar-right">
+    <div class="month-badge">May 2026</div>
+    <div class="blink"></div>
+  </div>
+</div>
+
+<!-- Nav -->
+<div class="nav">
+  <div class="nav-tab active" onclick="switchTab('dashboard')">Dashboard</div>
+  <div class="nav-tab" onclick="switchTab('expenses')">Expenses</div>
+  <div class="nav-tab" onclick="switchTab('debts')">Debts</div>
+  <div class="nav-tab" onclick="switchTab('budget')">Budget</div>
+</div>
+
+<div class="app">
+
+<!-- ══════════════════════════════════════════
+     VIEW: DASHBOARD
+════════════════════════════════════════════ -->
+<div id="view-dashboard" class="view active fade-in">
+
+  <!-- Summary Stats -->
+  <div class="summary-grid">
+    <div class="stat-card income">
+      <div class="stat-label">Monthly Income</div>
+      <div class="stat-value income" id="stat-income">RM 4,050</div>
+      <div class="stat-sub">after deductions</div>
+    </div>
+    <div class="stat-card outflow">
+      <div class="stat-label">Fixed Outflow</div>
+      <div class="stat-value outflow" id="stat-outflow">RM 2,959</div>
+      <div class="stat-sub">commitments + debt + others</div>
+    </div>
+    <div class="stat-card remaining">
+      <div class="stat-label">Available</div>
+      <div class="stat-value remaining" id="stat-remaining">RM 1,091</div>
+      <div class="stat-sub">before daily spend</div>
+    </div>
+    <div class="stat-card debt">
+      <div class="stat-label">Total Debt</div>
+      <div class="stat-value debt" id="stat-debt">RM 28,217</div>
+      <div class="stat-sub" id="stat-debt-sub">5 active obligations</div>
+    </div>
+  </div>
+
+  <!-- Main Grid -->
+  <div class="dash-grid">
+
+    <!-- Commitments -->
+    <div>
+      <div class="sec-label">Commitments</div>
+      <div class="card">
+        <div class="card-header"><span>Fixed Monthly</span><span id="commit-total-label">RM 1,402.50</span></div>
+        <div class="c-row"><span class="c-label">Rent</span><span class="c-val">RM 1,100.00</span></div>
+        <div class="c-row"><span class="c-label">WiFi</span><span class="c-val">RM 52.50</span></div>
+        <div class="c-row"><span class="c-label">Utilities</span><span class="c-val">RM 100.00</span></div>
+        <div class="c-row"><span class="c-label">Dental <span class="c-note">(claimable)</span></span><span class="c-val amber">RM 150.00</span></div>
+        <div class="c-row"><span class="c-label">Phone</span><span class="c-val">RM 35.00</span></div>
+        <div class="c-row"><span class="c-label">Transport</span><span class="c-val">RM 50.00</span></div>
+        <div class="c-row"><span class="c-label">Groceries</span><span class="c-val">RM 200.00</span></div>
+        <div class="c-row"><span class="c-label">Chair instalment</span><span class="c-val">RM 73.27</span></div>
+        <div class="c-total">
+          <span class="c-label">Total</span>
+          <span class="c-val red">RM 1,760.77</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Debt Summary -->
+    <div>
+      <div class="sec-label">Debt Repayments</div>
+      <div class="card">
+        <div class="card-header"><span>This Month</span><span style="color:var(--red)">RM 1,198.26</span></div>
+        <div class="debt-item">
+          <div class="debt-top"><span class="debt-name">Study Loan</span><span class="debt-monthly">RM 650.00</span></div>
+          <div class="debt-outstanding">Outstanding: RM 4,800.00</div>
+          <div class="debt-bar-wrap">
+            <div class="debt-bar-track"><div class="debt-bar-fill" style="width:0%"></div></div>
+            <span class="debt-pct">active</span>
+          </div>
+        </div>
+        <div class="debt-item">
+          <div class="debt-top"><span class="debt-name">CIMB</span><span class="debt-monthly">RM 220.00</span></div>
+          <div class="debt-outstanding">Outstanding: RM 2,400.00</div>
+          <div class="debt-bar-wrap">
+            <div class="debt-bar-track"><div class="debt-bar-fill" style="width:0%"></div></div>
+            <span class="debt-pct">active</span>
+          </div>
+        </div>
+        <div class="debt-item">
+          <div class="debt-top"><span class="debt-name">Hainan</span><span class="debt-monthly">RM 200.00</span></div>
+          <div class="debt-outstanding">Outstanding: RM 995.00</div>
+          <div class="debt-bar-wrap">
+            <div class="debt-bar-track"><div class="debt-bar-fill" style="width:0%"></div></div>
+            <span class="debt-pct">active</span>
+          </div>
+        </div>
+        <div class="debt-item">
+          <div class="debt-top"><span class="debt-name">Shopee</span><span class="debt-monthly">RM 128.26</span></div>
+          <div class="debt-outstanding">Outstanding: RM 171.44</div>
+          <div class="debt-bar-wrap">
+            <div class="debt-bar-track"><div class="debt-bar-fill" style="width:5%"></div></div>
+            <span class="debt-pct">active</span>
+          </div>
+        </div>
+        <div class="debt-item">
+          <div class="debt-top"><span class="debt-name">Caryna</span><span class="debt-monthly c-val zero">RM 0.00</span></div>
+          <div class="debt-outstanding">Outstanding: RM 1,253.11 — paused</div>
+          <div class="debt-bar-wrap">
+            <div class="debt-bar-track"><div class="debt-bar-fill" style="width:0%; background: var(--text-dim)"></div></div>
+            <span class="debt-pct" style="color:var(--text-dim)">paused</span>
+          </div>
+        </div>
+        <div class="debt-item" style="opacity:0.4">
+          <div class="debt-top"><span class="debt-name">PTPTN</span><span class="debt-monthly c-val zero">RM 0.00</span></div>
+          <div class="debt-outstanding">Outstanding: RM 19,597.00 — deferred</div>
+        </div>
+        <div class="c-total">
+          <span class="c-label">Monthly Total</span>
+          <span class="c-val red">RM 1,198.26</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right col: savings rate + daily food -->
+    <div>
+      <div class="sec-label">Health Indicators</div>
+      <div class="card" style="margin-bottom:12px">
+        <div class="card-header"><span>Savings Rate</span><span id="savings-rate-label" style="color:var(--amber)">29.7%</span></div>
+        <div class="rate-section">
+          <div class="rate-label">
+            <span>0%</span>
+            <span>target ≥ 30%</span>
+            <span>50%</span>
+          </div>
+          <div class="rate-track">
+            <div class="rate-fill"></div>
+            <div class="rate-target"></div>
+          </div>
+          <div style="font-size:9px; color:var(--text-dim); margin-top:14px; font-style:italic">
+            You're 0.3% below target — RM 12 away from hitting 30%
+          </div>
+        </div>
+      </div>
+
+      <div class="sec-label">Daily Food Budget</div>
+      <div class="card">
+        <div class="card-header"><span>Budget Left for Living</span><span style="color:var(--accent)">RM 1,091</span></div>
+        <div class="c-row">
+          <span class="c-label">WFO day spend</span>
+          <span class="c-val amber">RM 20.00 / day</span>
+        </div>
+        <div class="c-row">
+          <span class="c-label">WFH day spend</span>
+          <span class="c-val green">RM 0.00 / day</span>
+        </div>
+        <div class="c-row">
+          <span class="c-label">Logged this month</span>
+          <span class="c-val zero" id="dash-logged-total">RM 0.00</span>
+        </div>
+        <div class="c-total">
+          <span class="c-label">Remaining</span>
+          <span class="c-val green" id="dash-remaining-food">RM 1,091.00</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════════
+     VIEW: EXPENSES
+════════════════════════════════════════════ -->
+<div id="view-expenses" class="view fade-in">
+
+  <div class="logger-grid">
+    <!-- Input -->
+    <div>
+      <div class="sec-label">Log Expense</div>
+      <div class="card">
+        <div class="input-group">
+          <div class="input-label">Description</div>
+          <input type="text" id="exp-desc" placeholder="e.g. nasi ayam, grab, etc." />
+        </div>
+        <div class="input-group" style="padding-top:0">
+          <div class="input-label">Amount (RM)</div>
+          <input type="number" id="exp-amount" placeholder="0.00" step="0.01" min="0" />
+        </div>
+        <div class="input-group" style="padding-top:0">
+          <div class="input-label">Category</div>
+          <select id="exp-cat">
+            <option value="food">Food</option>
+            <option value="transport">Transport</option>
+            <option value="lifestyle">Lifestyle</option>
+            <option value="debt">Debt (extra)</option>
+            <option value="misc">Misc</option>
+          </select>
+        </div>
+        <div class="input-group" style="padding-top:0">
+          <div class="input-label">Type</div>
+          <select id="exp-type">
+            <option value="WFO">WFO Day</option>
+            <option value="WFH">WFH Day</option>
+            <option value="weekend">Weekend</option>
+          </select>
+        </div>
+        <div class="input-group" style="padding-top:0">
+          <button class="btn" onclick="logExpense()" style="width:100%">+ Log Expense</button>
+        </div>
+
+        <div style="border-top: 1px solid var(--border); padding: 12px 16px;">
+          <div class="sec-label" style="margin-bottom:8px">This Month</div>
+          <div class="c-row" style="padding:4px 0">
+            <span class="c-label">Food</span>
+            <span class="c-val amber" id="cat-food">RM 0.00</span>
+          </div>
+          <div class="c-row" style="padding:4px 0">
+            <span class="c-label">Transport</span>
+            <span class="c-val" style="color:var(--blue)" id="cat-transport">RM 0.00</span>
+          </div>
+          <div class="c-row" style="padding:4px 0">
+            <span class="c-label">Lifestyle</span>
+            <span class="c-val green" id="cat-lifestyle">RM 0.00</span>
+          </div>
+          <div class="c-row" style="padding:4px 0">
+            <span class="c-label">Misc</span>
+            <span class="c-val" id="cat-misc">RM 0.00</span>
+          </div>
+          <div class="c-total">
+            <span class="c-label">Total Spent</span>
+            <span class="c-val red" id="total-spent-label">RM 0.00</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Log table -->
+    <div>
+      <div class="sec-label" style="justify-content:space-between; display:flex; align-items:center; margin-bottom:12px">
+        <span>Expense Log</span>
+        <button class="btn btn-ghost btn-sm" onclick="clearLog()">Clear All</button>
+      </div>
+      <div class="card">
+        <div style="overflow-x:auto">
+          <table class="log-table" id="expense-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Description</th>
+                <th>Category</th>
+                <th>Type</th>
+                <th style="text-align:right">Amount</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="expense-tbody">
+              <tr><td colspan="6"><div class="empty-state">No expenses logged yet. Start tracking above ↑</div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     VIEW: DEBTS
+════════════════════════════════════════════ -->
+<div id="view-debts" class="view fade-in">
+
+  <div style="margin-bottom:24px">
+    <div class="sec-label">Payoff Strategy</div>
+    <div class="card" style="padding:16px">
+      <div style="font-size:11px; color:var(--text-mid); line-height:1.8; margin-bottom:12px">
+        Your debts are mixed — some are personal loans, some installments, and two are deferred (PTPTN, Caryna). 
+        <span style="color:var(--accent)">Recommended: clear Shopee first (lowest balance), then Hainan, then CIMB, then Study Loan.</span>
+        Add your notes below when you're ready to detail the strategy.
+      </div>
+      <textarea class="notes-input" style="height:60px" placeholder="Add your custom debt strategy notes here... (e.g. Hainan needs to settle by Aug, PTPTN on moratorium until...)"></textarea>
+    </div>
+  </div>
+
+  <div class="sec-label">Debt Details</div>
+  <div class="debt-full-grid">
+
+    <!-- Shopee -->
+    <div class="debt-detail-card">
+      <div class="debt-detail-header">
+        <span class="debt-detail-name">Shopee</span>
+        <span class="debt-status active">Active</span>
+      </div>
+      <div class="debt-stats">
+        <div class="debt-stat">
+          <div class="debt-stat-label">Outstanding</div>
+          <div class="debt-stat-val red">RM 171.44</div>
+        </div>
+        <div class="debt-stat">
+          <div class="debt-stat-label">Monthly</div>
+          <div class="debt-stat-val amber">RM 128.26</div>
+        </div>
+        <div class="debt-stat">
+          <div class="debt-stat-label">ETA</div>
+          <div class="debt-stat-val" style="color:var(--accent)">~2 months</div>
+        </div>
+      </div>
+      <div class="debt-progress-section">
+        <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--text-dim)">
+          <span>Paid off</span><span>RM 0 / RM 171.44</span>
+        </div>
+        <div class="debt-big-bar"><div class="debt-big-fill" style="width:2%"></div></div>
+        <div class="debt-months">Pay off in ~2 months → <span style="color:var(--accent)">priority #1</span></div>
+      </div>
+      <div class="notes-area">
+        <textarea class="notes-input" placeholder="Notes about this debt..."></textarea>
+      </div>
+    </div>
+
+    <!-- Hainan -->
+    <div class="debt-detail-card">
+      <div class="debt-detail-header">
+        <span class="debt-detail-name">Hainan</span>
+        <span class="debt-status active">Active</span>
+      </div>
+      <div class="debt-stats">
+        <div class="debt-stat">
+          <div class="debt-stat-label">Outstanding</div>
+          <div class="debt-stat-val red">RM 995.00</div>
+        </div>
+        <div class="debt-stat">
+          <div class="debt-stat-label">Monthly</div>
+          <div class="debt-stat-val amber">RM 200.00</div>
+        </div>
+        <div class="debt-stat">
+          <div class="debt-stat-label">ETA</div>
+          <div class="debt-stat-val" style="color:var(--amber)">~5 months</div>
+        </div>
+      </div>
+      <div class="debt-progress-section">
+        <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--text-dim)">
+          <span>Paid off</span><span>RM 0 / RM 995.00</span>
+        </div>
+        <div class="debt-big-bar"><div class="debt-big-fill" style="width:0%"></div></div>
+        <div class="debt-months">~5 months to clear → <span style="color:var(--amber)">priority #2</span></div>
+      </div>
+      <div class="notes-area">
+        <textarea class="notes-input" placeholder="Notes about this debt..."></textarea>
+      </div>
+    </div>
+
+    <!-- CIMB -->
+    <div class="debt-detail-card">
+      <div class="debt-detail-header">
+        <span class="debt-detail-name">CIMB</span>
+        <span class="debt-status active">Active</span>
+      </div>
+      <div class="debt-stats">
+        <div class="debt-stat">
+          <div class="debt-stat-label">Outstanding</div>
+          <div class="debt-stat-val red">RM 2,400.00</div>
+        </div>
+        <div class="debt-stat">
+          <div class="debt-stat-label">Monthly</div>
+          <div class="debt-stat-val amber">RM 220.00</div>
+        </div>
+        <div class="debt-stat">
+          <div class="debt-stat-label">ETA</div>
+          <div class="debt-stat-val" style="color:var(--amber)">~11 months</div>
+        </div>
+      </div>
+      <div class="debt-progress-section">
+        <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--text-dim)">
+          <span>Paid off</span><span>RM 0 / RM 2,400.00</span>
+        </div>
+        <div class="debt-big-bar"><div class="debt-big-fill" style="width:0%"></div></div>
+        <div class="debt-months">~11 months to clear → <span style="color:var(--amber)">priority #3</span></div>
+      </div>
+      <div class="notes-area">
+        <textarea class="notes-input" placeholder="Notes about this debt..."></textarea>
+      </div>
+    </div>
+
+    <!-- Study Loan -->
+    <div class="debt-detail-card">
+      <div class="debt-detail-header">
+        <span class="debt-detail-name">Study Loan</span>
+        <span class="debt-status active">Active</span>
+      </div>
+      <div class="debt-stats">
+        <div class="debt-stat">
+          <div class="debt-stat-label">Outstanding</div>
+          <div class="debt-stat-val red">RM 4,800.00</div>
+        </div>
+        <div class="debt-stat">
+          <div class="debt-stat-label">Monthly</div>
+          <div class="debt-stat-val amber">RM 650.00</div>
+        </div>
+        <div class="debt-stat">
+          <div class="debt-stat-label">ETA</div>
+          <div class="debt-stat-val" style="color:var(--amber)">~7 months</div>
+        </div>
+      </div>
+      <div class="debt-progress-section">
+        <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--text-dim)">
+          <span>Paid off</span><span>RM 0 / RM 4,800.00</span>
+        </div>
+        <div class="debt-big-bar"><div class="debt-big-fill" style="width:0%"></div></div>
+        <div class="debt-months">Highest monthly — clears in ~7 months</div>
+      </div>
+      <div class="notes-area">
+        <textarea class="notes-input" placeholder="Notes about this debt..."></textarea>
+      </div>
+    </div>
+
+    <!-- Caryna -->
+    <div class="debt-detail-card">
+      <div class="debt-detail-header">
+        <span class="debt-detail-name">Caryna</span>
+        <span class="debt-status paused">Paused</span>
+      </div>
+      <div class="debt-stats">
+        <div class="debt-stat">
+          <div class="debt-stat-label">Outstanding</div>
+          <div class="debt-stat-val" style="color:var(--text-mid)">RM 1,253.11</div>
+        </div>
+        <div class="debt-stat">
+          <div class="debt-stat-label">Monthly</div>
+          <div class="debt-stat-val zero">RM 0.00</div>
+        </div>
+        <div class="debt-stat">
+          <div class="debt-stat-label">ETA</div>
+          <div class="debt-stat-val zero">TBD</div>
+        </div>
+      </div>
+      <div class="debt-progress-section">
+        <div style="font-size:9px; color:var(--text-dim); font-style:italic">No active repayment — add notes on arrangement below.</div>
+      </div>
+      <div class="notes-area">
+        <textarea class="notes-input" placeholder="e.g. repayment arrangement with Caryna, timeline, etc."></textarea>
+      </div>
+    </div>
+
+    <!-- PTPTN -->
+    <div class="debt-detail-card">
+      <div class="debt-detail-header">
+        <span class="debt-detail-name">PTPTN</span>
+        <span class="debt-status paused">Deferred</span>
+      </div>
+      <div class="debt-stats">
+        <div class="debt-stat">
+          <div class="debt-stat-label">Outstanding</div>
+          <div class="debt-stat-val" style="color:var(--text-mid)">RM 19,597.00</div>
+        </div>
+        <div class="debt-stat">
+          <div class="debt-stat-label">Monthly</div>
+          <div class="debt-stat-val zero">RM 0.00</div>
+        </div>
+        <div class="debt-stat">
+          <div class="debt-stat-label">ETA</div>
+          <div class="debt-stat-val zero">—</div>
+        </div>
+      </div>
+      <div class="debt-progress-section">
+        <div style="font-size:9px; color:var(--text-dim); font-style:italic">Largest balance — plan when active debts are cleared.</div>
+      </div>
+      <div class="notes-area">
+        <textarea class="notes-input" placeholder="e.g. PTPTN moratorium status, when repayment starts..."></textarea>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Payoff order table -->
+  <div style="margin-top:24px">
+    <div class="sec-label">Suggested Payoff Sequence (Snowball)</div>
+    <div class="projection-card">
+      <div class="proj-row header">
+        <span>Debt</span>
+        <span>Outstanding</span>
+        <span>Monthly</span>
+        <span>Est. Clear</span>
+      </div>
+      <div class="proj-row">
+        <span style="color:var(--accent)">1. Shopee</span>
+        <span>RM 171.44</span>
+        <span>RM 128.26</span>
+        <span style="color:var(--accent)">Jul 2026</span>
+      </div>
+      <div class="proj-row">
+        <span style="color:var(--amber)">2. Hainan</span>
+        <span>RM 995.00</span>
+        <span>RM 200.00</span>
+        <span style="color:var(--amber)">Dec 2026</span>
+      </div>
+      <div class="proj-row">
+        <span style="color:var(--amber)">3. CIMB</span>
+        <span>RM 2,400.00</span>
+        <span>RM 220.00</span>
+        <span style="color:var(--amber)">Apr 2027</span>
+      </div>
+      <div class="proj-row">
+        <span style="color:var(--text-mid)">4. Study Loan</span>
+        <span>RM 4,800.00</span>
+        <span>RM 650.00</span>
+        <span style="color:var(--text-mid)">Dec 2026</span>
+      </div>
+      <div class="proj-row">
+        <span style="color:var(--text-dim)">5. Caryna</span>
+        <span>RM 1,253.11</span>
+        <span>TBD</span>
+        <span style="color:var(--text-dim)">TBD</span>
+      </div>
+      <div class="proj-row">
+        <span style="color:var(--text-dim)">6. PTPTN</span>
+        <span>RM 19,597.00</span>
+        <span>TBD</span>
+        <span style="color:var(--text-dim)">Long-term</span>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════════
+     VIEW: BUDGET
+════════════════════════════════════════════ -->
+<div id="view-budget" class="view fade-in">
+
+  <div class="sec-label">Income Allocation</div>
+  <div class="card" style="margin-bottom:24px">
+    <div class="card-header"><span>RM 4,050 / month</span><span style="color:var(--text-dim)">May 2026</span></div>
+    <div class="alloc-section">
+
+      <div class="alloc-item">
+        <div class="alloc-left">
+          <div class="alloc-name">Fixed Commitments</div>
+          <div class="alloc-bar-track"><div class="alloc-bar-fill c1" style="width:43.5%"></div></div>
+        </div>
+        <div class="alloc-right">
+          <div class="alloc-amount red">RM 1,760.77</div>
+          <div class="alloc-pct">43.5%</div>
+        </div>
+      </div>
+
+      <div class="alloc-item">
+        <div class="alloc-left">
+          <div class="alloc-name">Debt Repayments</div>
+          <div class="alloc-bar-track"><div class="alloc-bar-fill c1" style="width:29.6%"></div></div>
+        </div>
+        <div class="alloc-right">
+          <div class="alloc-amount red">RM 1,198.26</div>
+          <div class="alloc-pct">29.6%</div>
+        </div>
+      </div>
+
+      <div class="alloc-item">
+        <div class="alloc-left">
+          <div class="alloc-name">Daily Living / Food</div>
+          <div class="alloc-bar-track"><div class="alloc-bar-fill c2" style="width:15%"></div></div>
+        </div>
+        <div class="alloc-right">
+          <div class="alloc-amount amber">RM 600.00</div>
+          <div class="alloc-pct">~15% budget</div>
+        </div>
+      </div>
+
+      <div class="alloc-item">
+        <div class="alloc-left">
+          <div class="alloc-name">Remaining / Savings</div>
+          <div class="alloc-bar-track"><div class="alloc-bar-fill c4" style="width:11.9%"></div></div>
+        </div>
+        <div class="alloc-right">
+          <div class="alloc-amount green">RM 491.00</div>
+          <div class="alloc-pct">~12%</div>
+        </div>
+      </div>
+
+    </div>
+
+    <div style="border-top:1px solid var(--border); padding:14px 16px; font-size:10px; color:var(--text-dim); font-style:italic; line-height:1.8">
+      💡 Once <span style="color:var(--accent)">Study Loan clears (~Dec 2026)</span>, you free up RM 650/month. 
+      Once <span style="color:var(--amber)">Shopee clears (~Jul 2026)</span>, redirect RM 128 to next priority.
+      Clearing active debts unlocks <strong style="color:var(--text)">RM 1,198.26/month</strong> — a 30% income boost in effective spending power.
+    </div>
+  </div>
+
+  <div class="sec-label">Monthly Food Budget Planner</div>
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px">
+    <div class="card">
+      <div class="card-header">WFO Days</div>
+      <div class="c-row"><span class="c-label">Breakfast (overnight oats)</span><span class="c-val green">RM 0</span></div>
+      <div class="c-row"><span class="c-label">Lunch</span><span class="c-val amber">RM 10</span></div>
+      <div class="c-row"><span class="c-label">Snack</span><span class="c-val zero">RM 0</span></div>
+      <div class="c-row"><span class="c-label">Dinner</span><span class="c-val amber">RM 10</span></div>
+      <div class="c-total"><span class="c-label">Per Day</span><span class="c-val amber">RM 20</span></div>
+      <div class="c-row" style="font-size:10px; color:var(--text-dim)">
+        <span>20 WFO days</span><span style="color:var(--amber)">RM 400 / month</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">WFH Days</div>
+      <div class="c-row"><span class="c-label">Breakfast (overnight oats)</span><span class="c-val green">RM 0</span></div>
+      <div class="c-row"><span class="c-label">Lunch (home cooked)</span><span class="c-val green">RM 0</span></div>
+      <div class="c-row"><span class="c-label">Snack</span><span class="c-val zero">RM 0</span></div>
+      <div class="c-row"><span class="c-label">Dinner</span><span class="c-val zero">RM 0</span></div>
+      <div class="c-total"><span class="c-label">Per Day</span><span class="c-val green">RM 0</span></div>
+      <div class="c-row" style="font-size:10px; color:var(--text-dim)">
+        <span>Groceries covered</span><span style="color:var(--accent)">RM 200 allocated</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top:16px">
+    <div class="card">
+      <div class="card-header"><span>Side Hustle Tracker</span><span style="color:var(--text-dim); font-style:italic">F&B / TouchDesigner</span></div>
+      <div class="c-row"><span class="c-label">Side income this month</span><span class="c-val zero" contenteditable="true">RM 0.00</span></div>
+      <div class="c-row"><span class="c-label">Side expenses</span><span class="c-val zero" contenteditable="true">RM 0.00</span></div>
+      <div class="c-row"><span class="c-label">Invested so far</span><span class="c-val zero" contenteditable="true">RM 0.00</span></div>
+      <div class="c-total">
+        <span class="c-label">Net</span>
+        <span class="c-val zero">RM 0.00</span>
+      </div>
+      <div style="padding:10px 16px; font-size:9px; color:var(--text-dim); font-style:italic; border-top:1px solid var(--border)">
+        Any side income goes straight toward debt acceleration. Even RM 200/month clears Hainan 2 months earlier.
+      </div>
+    </div>
+  </div>
+
+</div>
+
+</div><!-- end .app -->
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── State ──────────────────────────────────
+const state = {
+  expenses: JSON.parse(localStorage.getItem('ft_expenses') || '[]'),
+  income: 4050,
+  fixed: 1760.77,
+  debtMonthly: 1198.26,
+};
+
+// ── Tab switching ──────────────────────────
+function switchTab(tab) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('view-' + tab).classList.add('active');
+  event.target.classList.add('active');
+  updateUI();
+}
+
+// ── Expense logging ────────────────────────
+function logExpense() {
+  const desc = document.getElementById('exp-desc').value.trim();
+  const amount = parseFloat(document.getElementById('exp-amount').value);
+  const cat = document.getElementById('exp-cat').value;
+  const type = document.getElementById('exp-type').value;
+
+  if (!desc || isNaN(amount) || amount <= 0) {
+    showToast('Fill in description and amount');
+    return;
+  }
+
+  const now = new Date();
+  const entry = {
+    id: Date.now(),
+    desc,
+    amount,
+    cat,
+    type,
+    date: now.toLocaleDateString('en-MY', { day: '2-digit', month: 'short' })
+  };
+
+  state.expenses.unshift(entry);
+  localStorage.setItem('ft_expenses', JSON.stringify(state.expenses));
+
+  document.getElementById('exp-desc').value = '';
+  document.getElementById('exp-amount').value = '';
+
+  updateUI();
+  showToast('Logged: RM ' + amount.toFixed(2));
+}
+
+function deleteExpense(id) {
+  state.expenses = state.expenses.filter(e => e.id !== id);
+  localStorage.setItem('ft_expenses', JSON.stringify(state.expenses));
+  updateUI();
+}
+
+function clearLog() {
+  if (!confirm('Clear all expenses?')) return;
+  state.expenses = [];
+  localStorage.setItem('ft_expenses', JSON.stringify(state.expenses));
+  updateUI();
+}
+
+// ── UI update ──────────────────────────────
+function updateUI() {
+  const totals = { food: 0, transport: 0, lifestyle: 0, debt: 0, misc: 0 };
+  state.expenses.forEach(e => { totals[e.cat] = (totals[e.cat] || 0) + e.amount; });
+
+  const totalSpent = Object.values(totals).reduce((a, b) => a + b, 0);
+  const remaining = state.income - state.fixed - state.debtMonthly - totalSpent;
+
+  // Category totals
+  setText('cat-food', fmt(totals.food));
+  setText('cat-transport', fmt(totals.transport));
+  setText('cat-lifestyle', fmt(totals.lifestyle));
+  setText('cat-misc', fmt(totals.misc));
+  setText('total-spent-label', fmt(totalSpent));
+
+  // Dashboard
+  setText('dash-logged-total', fmt(totalSpent));
+  const foodLeft = state.income - state.fixed - state.debtMonthly - totalSpent;
+  const el = document.getElementById('dash-remaining-food');
+  if (el) {
+    el.textContent = fmt(Math.max(foodLeft, 0));
+    el.className = 'c-val ' + (foodLeft < 200 ? 'red' : foodLeft < 500 ? 'amber' : 'green');
+  }
+
+  // Expense table
+  const tbody = document.getElementById('expense-tbody');
+  if (tbody) {
+    if (state.expenses.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state">No expenses logged yet. Start tracking above ↑</div></td></tr>';
+    } else {
+      tbody.innerHTML = state.expenses.map(e => `
+        <tr>
+          <td style="color:var(--text-dim)">${e.date}</td>
+          <td>${e.desc}</td>
+          <td><span class="tag ${e.cat}">${e.cat}</span></td>
+          <td><span class="tag">${e.type}</span></td>
+          <td style="text-align:right; color:var(--amber)">RM ${e.amount.toFixed(2)}</td>
+          <td><button class="del-btn" onclick="deleteExpense(${e.id})">×</button></td>
+        </tr>
+      `).join('');
+    }
+  }
+}
+
+function fmt(n) { return 'RM ' + n.toFixed(2); }
+function setText(id, val) { const el = document.getElementById(id); if (el) el.textContent = val; }
+
+// ── Toast ──────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ── Init ───────────────────────────────────
+updateUI();
+</script>
+</body>
+</html>
